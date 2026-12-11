@@ -1,4 +1,4 @@
-import { applyDocumentPatch } from './persistence.mjs?v=20261211-scribble-mode';
+import { applyDocumentPatch } from './persistence.mjs?v=20261211-eraser-only';
 
 let db,
   state,

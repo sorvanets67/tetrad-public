@@ -183,45 +183,6 @@ export function scribbleArea(points, minimum = 8) {
   return null;
 }
 
-export function scribbleHits(el, area, rectangle) {
-  const r = el.type === 'stroke' ? strokeBounds(el) : rectangle;
-  if (
-    r.x > area.x + area.w ||
-    r.x + r.w < area.x ||
-    r.y > area.y + area.h ||
-    r.y + r.h < area.y
-  )
-    return false;
-  if (el.type !== 'stroke') return true;
-  // Test the actual ink, so an enclosing circle is not erased just because
-  // its bounding box overlaps the scribble.
-  const padding = el.size * (el.tool === 'marker' ? 2.5 : 0.575);
-  const left = area.x - padding,
-    right = area.x + area.w + padding;
-  const top = area.y - padding,
-    bottom = area.y + area.h + padding;
-  return el.points.some((b, i) => {
-    const a = el.points[Math.max(0, i - 1)];
-    let lo = 0,
-      hi = 1;
-    for (const [start, delta, min, max] of [
-      [a.x, b.x - a.x, left, right],
-      [a.y, b.y - a.y, top, bottom]
-    ]) {
-      if (delta === 0) {
-        if (start < min || start > max) return false;
-      } else {
-        const t1 = (min - start) / delta,
-          t2 = (max - start) / delta;
-        lo = Math.max(lo, Math.min(t1, t2));
-        hi = Math.min(hi, Math.max(t1, t2));
-        if (lo > hi) return false;
-      }
-    }
-    return true;
-  });
-}
-
 export function translateElement(el, dx, dy) {
   const moved = structuredClone(el);
   if (moved.type === 'stroke') {

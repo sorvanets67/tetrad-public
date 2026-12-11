@@ -1,4 +1,4 @@
-import { penWidth } from './core.mjs?v=20261211-scribble-mode';
+import { penWidth } from './core.mjs?v=20261211-eraser-only';
 
 // Only the new points are painted while the pen moves. No old page objects
 // are visited, and every pressure sample remains in the editable document.

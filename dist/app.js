@@ -7,8 +7,6 @@ import {
   segmentDistance,
   strokeHit,
   strokeBounds,
-  scribbleArea,
-  scribbleHits,
   insideLasso,
   translateElement,
   validateState,
@@ -17,21 +15,21 @@ import {
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261211-scribble-mode';
+} from './core.mjs?v=20261211-eraser-only';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261211-scribble-mode';
+} from './shapes.mjs?v=20261211-eraser-only';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261211-scribble-mode';
-import { drawPenSamples } from './ink.mjs?v=20261211-scribble-mode';
-import { PageStack } from './page-stack.mjs?v=20261211-scribble-mode';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-scribble-mode';
+} from './persistence.mjs?v=20261211-eraser-only';
+import { drawPenSamples } from './ink.mjs?v=20261211-eraser-only';
+import { PageStack } from './page-stack.mjs?v=20261211-eraser-only';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-eraser-only';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -42,7 +40,6 @@ const $ = (id) => document.getElementById(id),
 let state,
   db,
   tool = 'pen',
-  scribbleActive = false,
   shapeKind = 'rectangle',
   color = '#8d3e61',
   size = 3,
@@ -198,7 +195,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261211-scribble-mode', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261211-eraser-only', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {
@@ -1634,22 +1631,7 @@ function setTool(t) {
 }
 
 function updateToolHint() {
-  $('toolHint').textContent =
-    tool === 'pen' && scribbleActive
-      ? 'Зачёркивание включено · зачеркни объект пером, чтобы удалить'
-      : hint[tool];
-  $('scribbleToggle').classList.toggle('active', scribbleActive);
-  $('scribbleToggle').setAttribute('aria-pressed', String(scribbleActive));
-  $('scribbleToggle').title = scribbleActive
-    ? 'Выключить режим зачёркивания'
-    : 'Включить режим зачёркивания';
-}
-
-function toggleScribbleMode() {
-  if (gesture) return;
-  scribbleActive = !scribbleActive;
-  if (scribbleActive && tool !== 'pen') setTool('pen');
-  updateToolHint();
+  $('toolHint').textContent = hint[tool];
 }
 
 function point(e) {
@@ -1670,6 +1652,11 @@ function erase(p) {
     if (strokeHit(els[i], p, 10)) {
       els.splice(i, 1);
     }
+}
+
+function isStylusEraser(e) {
+  return e.button === 5 ||
+    (e.pointerType === 'pen' && (e.buttons & 32) === 32);
 }
 
 function scheduleShape(g, p) {
@@ -1714,11 +1701,12 @@ function restoreFreehand(g) {
 
 function startPointer(e) {
   rememberPastePointer(e);
-  if (gesture || (e.button !== 0 && e.button !== 5 && e.button !== 1)) return;
+  const stylusEraser = isStylusEraser(e);
+  if (gesture || (!stylusEraser && e.button !== 0 && e.button !== 1)) return;
   e.preventDefault();
   const p = point(e);
   canvas.setPointerCapture(e.pointerId);
-  let t = e.button === 5 ? 'eraser' : space || e.button === 1 ? 'hand' : tool;
+  let t = stylusEraser ? 'eraser' : space || e.button === 1 ? 'hand' : tool;
   closeSelectionMenu();
   closeShapeMenu();
   if (t === 'shape') {
@@ -1826,9 +1814,7 @@ function startPointer(e) {
       type: 'draw',
       id: e.pointerId,
       element: el,
-      scribbleEnabled: t === 'pen' && scribbleActive,
       pressureEnabled: t === 'pen' && $('pressure').checked,
-      scribbleMinimum: 16 / zoom,
       uniformPressure: true,
       renderedCount: 0
     };
@@ -1996,28 +1982,6 @@ function finish(e) {
       const end = point(e),
         last = stroke.points.at(-1);
       if (end.x !== last.x || end.y !== last.y) stroke.points.push(end);
-    }
-    if (gesture.scribbleEnabled && !gesture.shape) {
-      const area = scribbleArea(stroke.points, gesture.scribbleMinimum);
-      if (area) {
-        const elements = current().elements;
-        const removed = new Set(
-          elements
-            .filter(
-              (el) =>
-                el !== stroke &&
-                scribbleHits(el, area, el.type === 'stroke' ? null : bounds(el))
-            )
-            .map((el) => el.id)
-        );
-        if (removed.size) {
-          const count = removed.size;
-          gesture.removedInk = true;
-          removed.add(stroke.id);
-          current().elements = elements.filter((el) => !removed.has(el.id));
-          toast(`Удалено: ${count}. Ctrl+Z — вернуть.`);
-        }
-      }
     }
   }
   if (
@@ -2195,7 +2159,6 @@ $('viewport').addEventListener(
 document
   .querySelectorAll('[data-tool]')
   .forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
-$('scribbleToggle').onclick = toggleScribbleMode;
 updateToolHint();
 for (const hex of ['#8d3e61', '#28303b', '#5471ab', '#c66c93', '#d4b55d', '#ffffff']) {
   const btn = document.createElement('button');

@@ -330,72 +330,6 @@ test('scribble rejects simple lines, crosses, tiny jitter, short zigzags and a s
   assert.equal(core.scribbleArea(circle), null);
 });
 
-test('scribble area hits handwritten letters, marker, photos and text while leaving surrounding ink', () => {
-  const area = core.scribbleArea(scribbleFlat);
-  for (const x of [40, 65, 90, 115]) {
-    assert.equal(
-      core.scribbleHits(
-        {
-          type: 'stroke',
-          size: 3,
-          tool: 'pen',
-          points: [
-            { x, y: 45 },
-            { x, y: 75 }
-          ]
-        },
-        area
-      ),
-      true
-    );
-  }
-  assert.equal(
-    core.scribbleHits(
-      {
-        type: 'stroke',
-        tool: 'marker',
-        size: 3,
-        points: [
-          { x: 0, y: 60 },
-          { x: 200, y: 60 }
-        ]
-      },
-      area
-    ),
-    true
-  );
-  assert.equal(
-    core.scribbleHits(
-      {
-        type: 'stroke',
-        tool: 'pen',
-        size: 3,
-        points: [
-          { x: 0, y: 0 },
-          { x: 180, y: 0 },
-          { x: 180, y: 120 },
-          { x: 0, y: 120 },
-          { x: 0, y: 0 }
-        ]
-      },
-      area
-    ),
-    false
-  );
-  assert.equal(
-    core.scribbleHits({ type: 'image' }, area, { x: 60, y: 40, w: 40, h: 40 }),
-    true
-  );
-  assert.equal(
-    core.scribbleHits({ type: 'text' }, area, { x: 60, y: 40, w: 40, h: 40 }),
-    true
-  );
-  assert.equal(
-    core.scribbleHits({ type: 'text' }, area, { x: 300, y: 300, w: 40, h: 40 }),
-    false
-  );
-});
-
 // Exercise the application handlers with an isolated document, without IndexedDB.
 // This checks editing and undo; physical pen input still needs a real tablet.
 function editingWorkspace() {
@@ -767,8 +701,8 @@ test('clear requires confirmation, affects only the current page and supports un
   run('validateState(JSON.parse(JSON.stringify(state)))');
 });
 
-function drawLine(node, points, ending = 'pointerup') {
-  const event = { button: 0, pointerId: 1, preventDefault() {} };
+function drawLine(node, points, ending = 'pointerup', pointer = {}) {
+  const event = { button: 0, pointerId: 1, preventDefault() {}, ...pointer };
   const first = points[0],
     last = points.at(-1);
   node('canvas').listeners.pointerdown({
@@ -803,13 +737,13 @@ function scribbleWorkspace() {
   return workspace;
 }
 
-test('each reference scribble removes handwritten letters and objects with a single undo and redo', () => {
+test('pen scribbles and cursive strokes never erase existing page content', () => {
   for (const points of [scribbleFlat, scribbleFan, scribbleWave]) {
     const { node, run } = scribbleWorkspace();
-    node('scribbleToggle').onclick();
     drawLine(node, points);
-    assert.equal(run('current().elements.length'), 1);
-    assert.equal(run('current().elements[0].text'), 'Оставить');
+    assert.equal(run('current().elements.length'), 7);
+    assert.equal(run('current().elements[4].text'), 'Удалить');
+    assert.equal(run('current().elements[6].type'), 'stroke');
     assert.equal(run('undoStack.length'), 1);
     run('undo()');
     assert.equal(run('current().elements.length'), 6);
@@ -819,30 +753,29 @@ test('each reference scribble removes handwritten letters and objects with a sin
     );
     assert.equal(run('current().elements[0].points[0].p'), 0.4);
     run('redo()');
-    assert.equal(run('current().elements.length'), 1);
+    assert.equal(run('current().elements.length'), 7);
     run('validateState(JSON.parse(JSON.stringify(state)))');
   }
 });
 
-test('ordinary pen writing cannot erase content while scribble mode is off', () => {
-  const { node, run } = scribbleWorkspace();
-  drawLine(node, scribbleFlat);
-  assert.equal(run('current().elements.length'), 7);
-  assert.equal(run('current().elements[4].text'), 'Удалить');
-
-  node('scribbleToggle').onclick();
-  assert.equal(run('scribbleActive'), true);
-  drawLine(node, scribbleFlat);
-  assert.equal(run('current().elements.length'), 1);
-  assert.equal(run('current().elements[0].text'), 'Оставить');
-
-  node('scribbleToggle').onclick();
-  drawLine(node, scribbleFlat);
-  assert.equal(run('current().elements.length'), 2);
-  assert.equal(run('scribbleActive'), false);
+test('flipped stylus eraser removes a whole handwritten stroke for both event encodings', () => {
+  for (const pointer of [
+    { pointerType: 'pen', button: 5, buttons: 32 },
+    { pointerType: 'pen', button: 0, buttons: 32 }
+  ]) {
+    const { node, run } = scribbleWorkspace();
+    drawLine(node, [{ x: 40, y: 60 }], 'pointerup', pointer);
+    assert.equal(run('current().elements.length'), 5);
+    assert.equal(run('current().elements[0].points[0].x'), 65);
+    assert.equal(run('tool'), 'pen');
+    assert.equal(run('undoStack.length'), 1);
+    run('undo()');
+    assert.equal(run('current().elements.length'), 6);
+    run('validateState(JSON.parse(JSON.stringify(state)))');
+  }
 });
 
-test('cancelled scribbles and marker gestures stay ink; ordinary two-line crosses no longer delete', () => {
+test('pen and marker gestures never erase other content; cancelled strokes remain ink', () => {
   for (const ending of ['pointercancel', 'lostpointercapture']) {
     const { node, run } = scribbleWorkspace();
     drawLine(node, scribbleWave, ending);
@@ -864,7 +797,7 @@ test('cancelled scribbles and marker gestures stay ink; ordinary two-line crosse
   assert.equal(run('current().elements.length'), 8);
 });
 
-test('scribbles on empty paper stay ink and never affect a different page', () => {
+test('pen strokes on empty paper never affect another page', () => {
   const { node, run } = scribbleWorkspace();
   run(
     `const next = newPage(); state.books[0].pages.push(next); switchPage(next.id);`
@@ -877,9 +810,8 @@ test('scribbles on empty paper stay ink and never affect a different page', () =
   run('validateState(JSON.parse(JSON.stringify(state)))');
 });
 
-test('scribble consumes coalesced tablet samples and the final pointerup endpoint', () => {
+test('pen writing consumes coalesced tablet samples and the final pointerup endpoint', () => {
   const { node, run } = scribbleWorkspace();
-  node('scribbleToggle').onclick();
   const event = { button: 0, pointerId: 1, preventDefault() {} };
   node('canvas').listeners.pointerdown({ ...event, clientX: 20, clientY: 20 });
   const samples = scribbleFlat
@@ -896,7 +828,9 @@ test('scribble consumes coalesced tablet samples and the final pointerup endpoin
     clientX: 140,
     clientY: 100
   });
-  assert.equal(run('current().elements.length'), 1);
+  assert.equal(run('current().elements.length'), 7);
+  assert.equal(run('current().elements[4].text'), 'Удалить');
+  assert.equal(run('current().elements[6].type'), 'stroke');
 });
 
 function roughEllipse(rx, ry, angle = 0) {
@@ -1095,9 +1029,8 @@ test('holding a marker straightens a line and a closed contour while preserving 
   }
 });
 
-test('holding a scribble still deletes only on release and never converts it to a shape', () => {
+test('holding a scribble-like pen stroke never deletes page content or becomes a shape', () => {
   const { node, run, advanceTimers } = scribbleWorkspace();
-  node('scribbleToggle').onclick();
   const event = beginHeldStroke(node, scribbleWave);
   advanceTimers(1000);
   assert.equal(run('gesture.shape'), undefined);
@@ -1108,7 +1041,8 @@ test('holding a scribble still deletes only on release and never converts it to 
     clientX: scribbleWave.at(-1).x,
     clientY: scribbleWave.at(-1).y
   });
-  assert.equal(run('current().elements.length'), 1);
+  assert.equal(run('current().elements.length'), 7);
+  assert.equal(run('current().elements[4].text'), 'Удалить');
 });
 
 test('stationary pen jitter does not postpone or distort shape recognition', () => {
