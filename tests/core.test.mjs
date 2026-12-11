@@ -3123,6 +3123,47 @@ test('added pages inherit the active sheet layout and colour without copying not
   run('validateState(JSON.parse(JSON.stringify(state)))');
 });
 
+test('zoom buttons anchor the visible center and trackpad zoom anchors the pointer', () => {
+  const workspace = editingWorkspace();
+  const { node, run } = workspace;
+  const viewport = node('viewport');
+  viewport.getBoundingClientRect = () => ({
+    left: 30,
+    top: 40,
+    width: 1000,
+    height: 700
+  });
+  viewport.scrollLeft = 200;
+  viewport.scrollTop = 1600;
+  run(`globalThis.zoomCalls = [];
+    pageStack = { setZoom(value, anchor) { zoomCalls.push({ value, anchor }); } };`);
+  run('setZoom(1)');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(zoomCalls[0])')), {
+    value: 1,
+    anchor: { x: 500, y: 350 }
+  });
+
+  viewport.listeners.wheel({
+    ctrlKey: true,
+    deltaY: -100,
+    clientX: 330,
+    clientY: 240,
+    preventDefault() {}
+  });
+  const wheel = JSON.parse(run('JSON.stringify(zoomCalls[1])'));
+  assert.deepEqual(wheel.anchor, { x: 300, y: 200 });
+  assert.ok(wheel.value > 1);
+
+  const singlePage = editingWorkspace();
+  const singleViewport = singlePage.node('viewport');
+  singleViewport.getBoundingClientRect = viewport.getBoundingClientRect;
+  singleViewport.scrollLeft = 200;
+  singleViewport.scrollTop = 1600;
+  singlePage.run('setZoom(1)');
+  assert.ok(Math.abs(singleViewport.scrollLeft - 433.3333333333) < 0.001);
+  assert.ok(Math.abs(singleViewport.scrollTop - 2250) < 0.001);
+});
+
 test('aspect-preserving image resize keeps its anchor and fits the page for every handle', () => {
   const r={x:200,y:200,w:160,h:80};
   for(let row=0;row<3;row++)for(let column=0;column<3;column++) {

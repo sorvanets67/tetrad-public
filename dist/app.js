@@ -15,21 +15,21 @@ import {
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261211-eraser-only';
+} from './core.mjs?v=20261211-zoom-anchor';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261211-eraser-only';
+} from './shapes.mjs?v=20261211-zoom-anchor';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261211-eraser-only';
-import { drawPenSamples } from './ink.mjs?v=20261211-eraser-only';
-import { PageStack } from './page-stack.mjs?v=20261211-eraser-only';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-eraser-only';
+} from './persistence.mjs?v=20261211-zoom-anchor';
+import { drawPenSamples } from './ink.mjs?v=20261211-zoom-anchor';
+import { PageStack } from './page-stack.mjs?v=20261211-zoom-anchor';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-zoom-anchor';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -195,7 +195,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261211-eraser-only', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261211-zoom-anchor', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {
@@ -2124,6 +2124,10 @@ function setZoom(v, anchor) {
     left = viewport.scrollLeft,
     top = viewport.scrollTop;
   zoom = Math.max(0.25, Math.min(2.5, v));
+  if (!anchor && zoom !== old) {
+    const rect = viewport.getBoundingClientRect();
+    anchor = { x: rect.width / 2, y: rect.height / 2 };
+  }
   $('zoomValue').textContent = Math.round(zoom * 100) + '%';
   if (pageStack) pageStack.setZoom(zoom, anchor);
   else {
