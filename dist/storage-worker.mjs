@@ -1,4 +1,4 @@
-import { applyDocumentPatch } from './persistence.mjs?v=20261112-marker-shapes';
+import { applyDocumentPatch } from './persistence.mjs?v=20261211-scribble-mode';
 
 let db,
   state,

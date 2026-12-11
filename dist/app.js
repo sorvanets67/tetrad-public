@@ -17,21 +17,21 @@ import {
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261112-marker-shapes';
+} from './core.mjs?v=20261211-scribble-mode';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261112-marker-shapes';
+} from './shapes.mjs?v=20261211-scribble-mode';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261112-marker-shapes';
-import { drawPenSamples } from './ink.mjs?v=20261112-marker-shapes';
-import { PageStack } from './page-stack.mjs?v=20261112-marker-shapes';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261112-marker-shapes';
+} from './persistence.mjs?v=20261211-scribble-mode';
+import { drawPenSamples } from './ink.mjs?v=20261211-scribble-mode';
+import { PageStack } from './page-stack.mjs?v=20261211-scribble-mode';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-scribble-mode';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -42,6 +42,7 @@ const $ = (id) => document.getElementById(id),
 let state,
   db,
   tool = 'pen',
+  scribbleActive = false,
   shapeKind = 'rectangle',
   color = '#8d3e61',
   size = 3,
@@ -197,7 +198,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261112-marker-shapes', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261211-scribble-mode', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {
@@ -1620,7 +1621,7 @@ function setTool(t) {
     .querySelectorAll('[data-tool]')
     .forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
   $('shapeTool').classList.toggle('active', t === 'shape');
-  $('toolHint').textContent = hint[t];
+  updateToolHint();
   canvas.style.cursor =
     t === 'hand'
       ? 'grab'
@@ -1630,6 +1631,25 @@ function setTool(t) {
           ? 'text'
           : 'crosshair';
   draw();
+}
+
+function updateToolHint() {
+  $('toolHint').textContent =
+    tool === 'pen' && scribbleActive
+      ? 'Зачёркивание включено · зачеркни объект пером, чтобы удалить'
+      : hint[tool];
+  $('scribbleToggle').classList.toggle('active', scribbleActive);
+  $('scribbleToggle').setAttribute('aria-pressed', String(scribbleActive));
+  $('scribbleToggle').title = scribbleActive
+    ? 'Выключить режим зачёркивания'
+    : 'Включить режим зачёркивания';
+}
+
+function toggleScribbleMode() {
+  if (gesture) return;
+  scribbleActive = !scribbleActive;
+  if (scribbleActive && tool !== 'pen') setTool('pen');
+  updateToolHint();
 }
 
 function point(e) {
@@ -1806,9 +1826,9 @@ function startPointer(e) {
       type: 'draw',
       id: e.pointerId,
       element: el,
-      scribbleEnabled: t === 'pen',
+      scribbleEnabled: t === 'pen' && scribbleActive,
       pressureEnabled: t === 'pen' && $('pressure').checked,
-      scribbleMinimum: 8 / zoom,
+      scribbleMinimum: 16 / zoom,
       uniformPressure: true,
       renderedCount: 0
     };
@@ -2175,6 +2195,8 @@ $('viewport').addEventListener(
 document
   .querySelectorAll('[data-tool]')
   .forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+$('scribbleToggle').onclick = toggleScribbleMode;
+updateToolHint();
 for (const hex of ['#8d3e61', '#28303b', '#5471ab', '#c66c93', '#d4b55d', '#ffffff']) {
   const btn = document.createElement('button');
   btn.className = 'swatch' + (hex === color ? ' active' : '');

@@ -119,9 +119,8 @@ export function strokeBounds(el) {
   };
 }
 
-// Count substantial reversals along several axes. This accepts fan-shaped
-// strokes, waves and flat scribbles without depending on drawing speed or
-// the number of Pointer Events emitted by a tablet.
+// Require several broad reversals along a common axis. This accepts deliberate
+// scribbles without depending on drawing speed or tablet event frequency.
 export function scribbleArea(points, minimum = 8) {
   if (points.length < 5) return null;
   const area = strokeBounds({ points, size: 0, tool: 'pen' });
@@ -153,7 +152,7 @@ export function scribbleArea(points, minimum = 8) {
     }
     const extent = high - low;
     if (extent < minimum * 2) continue;
-    const threshold = Math.max(minimum, extent * 0.18);
+    const threshold = Math.max(minimum, extent * 0.27);
     let start = values[0],
       extreme = start,
       direction = 0,
@@ -179,7 +178,7 @@ export function scribbleArea(points, minimum = 8) {
       passes++;
       travel += Math.abs(extreme - start);
     }
-    if (passes >= 4 && travel >= extent * 2.4) return area;
+    if (passes >= 5 && travel >= extent * 2.4) return area;
   }
   return null;
 }

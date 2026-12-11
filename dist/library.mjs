@@ -1,4 +1,4 @@
-import { uid } from './core.mjs?v=20261112-marker-shapes';
+import { uid } from './core.mjs?v=20261211-scribble-mode';
 
 // Add organization metadata to version:1 without rewriting pages or photos.
 // Old flat notebooks each become one folder containing their original document.

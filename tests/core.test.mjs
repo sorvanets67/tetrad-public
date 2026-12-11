@@ -806,6 +806,7 @@ function scribbleWorkspace() {
 test('each reference scribble removes handwritten letters and objects with a single undo and redo', () => {
   for (const points of [scribbleFlat, scribbleFan, scribbleWave]) {
     const { node, run } = scribbleWorkspace();
+    node('scribbleToggle').onclick();
     drawLine(node, points);
     assert.equal(run('current().elements.length'), 1);
     assert.equal(run('current().elements[0].text'), 'Оставить');
@@ -821,6 +822,24 @@ test('each reference scribble removes handwritten letters and objects with a sin
     assert.equal(run('current().elements.length'), 1);
     run('validateState(JSON.parse(JSON.stringify(state)))');
   }
+});
+
+test('ordinary pen writing cannot erase content while scribble mode is off', () => {
+  const { node, run } = scribbleWorkspace();
+  drawLine(node, scribbleFlat);
+  assert.equal(run('current().elements.length'), 7);
+  assert.equal(run('current().elements[4].text'), 'Удалить');
+
+  node('scribbleToggle').onclick();
+  assert.equal(run('scribbleActive'), true);
+  drawLine(node, scribbleFlat);
+  assert.equal(run('current().elements.length'), 1);
+  assert.equal(run('current().elements[0].text'), 'Оставить');
+
+  node('scribbleToggle').onclick();
+  drawLine(node, scribbleFlat);
+  assert.equal(run('current().elements.length'), 2);
+  assert.equal(run('scribbleActive'), false);
 });
 
 test('cancelled scribbles and marker gestures stay ink; ordinary two-line crosses no longer delete', () => {
@@ -860,6 +879,7 @@ test('scribbles on empty paper stay ink and never affect a different page', () =
 
 test('scribble consumes coalesced tablet samples and the final pointerup endpoint', () => {
   const { node, run } = scribbleWorkspace();
+  node('scribbleToggle').onclick();
   const event = { button: 0, pointerId: 1, preventDefault() {} };
   node('canvas').listeners.pointerdown({ ...event, clientX: 20, clientY: 20 });
   const samples = scribbleFlat
@@ -1077,6 +1097,7 @@ test('holding a marker straightens a line and a closed contour while preserving 
 
 test('holding a scribble still deletes only on release and never converts it to a shape', () => {
   const { node, run, advanceTimers } = scribbleWorkspace();
+  node('scribbleToggle').onclick();
   const event = beginHeldStroke(node, scribbleWave);
   advanceTimers(1000);
   assert.equal(run('gesture.shape'), undefined);

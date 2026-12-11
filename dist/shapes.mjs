@@ -4,7 +4,7 @@ import {
   strokeBounds,
   DEFAULT_PRESSURE,
   averagePressure
-} from './core.mjs?v=20261112-marker-shapes';
+} from './core.mjs?v=20261211-scribble-mode';
 
 export const shapeNames = {
   line: 'Линия',
