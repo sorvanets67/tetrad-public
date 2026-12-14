@@ -4,7 +4,7 @@ import {
   strokeBounds,
   DEFAULT_PRESSURE,
   averagePressure
-} from './core.mjs?v=20261214-vector-contrast';
+} from './core.mjs?v=20261214-soft-pen';
 
 export const shapeNames = {
   line: 'Линия',

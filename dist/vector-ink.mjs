@@ -1,4 +1,4 @@
-import { DEFAULT_PRESSURE, penWidth } from './core.mjs?v=20261214-vector-contrast';
+import { DEFAULT_PRESSURE, penWidth, smoothStrokeSegments } from './core.mjs?v=20261214-soft-pen';
 
 const number = (value) => Number.isFinite(value) ? Number(value.toFixed(3)) : 0;
 
@@ -12,6 +12,18 @@ function centerline(points) {
   return points.map((point, index) =>
     `${index ? 'L' : 'M'} ${number(point.x)} ${number(point.y)}`
   ).join(' ');
+}
+
+function smoothPath(points) {
+  const segments = smoothStrokeSegments(points);
+  if (!segments.length) return centerline(points);
+  const commands = [`M ${number(segments[0].start.x)} ${number(segments[0].start.y)}`];
+  for (const segment of segments) {
+    if (segment.control)
+      commands.push(`Q ${number(segment.control.x)} ${number(segment.control.y)} ${number(segment.end.x)} ${number(segment.end.y)}`);
+    else commands.push(`L ${number(segment.end.x)} ${number(segment.end.y)}`);
+  }
+  return commands.join(' ');
 }
 
 function pointWidth(stroke, point) {
@@ -35,10 +47,6 @@ function renderStroke(stroke) {
   }
 
   const common = `fill="none" stroke="${color}"${opacity} stroke-linecap="round" stroke-linejoin="round"`;
-  if (stroke.dashed) {
-    const width = pointWidth(stroke, points[0]);
-    return `<path d="${centerline(points)}" ${common} stroke-width="${number(width)}" stroke-dasharray="${number(Math.max(8, width * 3))} ${number(Math.max(5, width * 2))}"/>`;
-  }
   if (marker) {
     return `<path d="${centerline(points)}" ${common} stroke-width="${number(pointWidth(stroke, points[0]))}"/>`;
   }
@@ -48,17 +56,18 @@ function renderStroke(stroke) {
   }
 
   if (points.every((point) => (point.p ?? DEFAULT_PRESSURE) === (points[0].p ?? DEFAULT_PRESSURE))) {
-    return `<path d="${centerline(points)}" ${common} stroke-width="${number(pointWidth(stroke, points[0]))}"/>`;
+    return `<path d="${smoothPath(points)}" ${common} stroke-width="${number(pointWidth(stroke, points[0]))}"/>`;
   }
 
   // Group segment paths by a quarter-pixel width. This keeps pressure changes
   // while avoiding one SVG node for every tablet sample.
   const groups = new Map();
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const pressure = ((a.p ?? DEFAULT_PRESSURE) + (b.p ?? DEFAULT_PRESSURE)) / 2;
-    const width = Math.max(0.25, Math.round(penWidth(Number(stroke.size) || 1, pressure) * 4) / 4);
-    groups.set(width, `${groups.get(width) || ''}M ${number(a.x)} ${number(a.y)} L ${number(b.x)} ${number(b.y)} `);
+  for (const segment of smoothStrokeSegments(points)) {
+    const width = Math.max(0.25, Math.round(penWidth(Number(stroke.size) || 1, segment.pressure) * 4) / 4);
+    const command = segment.control
+      ? `M ${number(segment.start.x)} ${number(segment.start.y)} Q ${number(segment.control.x)} ${number(segment.control.y)} ${number(segment.end.x)} ${number(segment.end.y)} `
+      : `M ${number(segment.start.x)} ${number(segment.start.y)} L ${number(segment.end.x)} ${number(segment.end.y)} `;
+    groups.set(width, `${groups.get(width) || ''}${command}`);
   }
   return [...groups].map(([width, path]) =>
     `<path d="${path}" ${common} stroke-width="${number(width)}"/>`

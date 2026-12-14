@@ -7,6 +7,41 @@ export function penWidth(size, pressure = DEFAULT_PRESSURE) {
   return size * (0.25 + 0.9 * pressure);
 }
 
+export function smoothStrokeSegments(points) {
+  if (points.length < 2) return [];
+  const pressureAt = (point) => point.p ?? DEFAULT_PRESSURE;
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  if (points.length === 2) {
+    return [{
+      start: points[0], control: null, end: points[1],
+      pressure: (pressureAt(points[0]) + pressureAt(points[1])) / 2
+    }];
+  }
+
+  const segments = [];
+  segments.push({
+    start: points[0], control: points[0], end: midpoint(points[0], points[1]),
+    pressure: (pressureAt(points[0]) + pressureAt(points[1])) / 2
+  });
+  for (let i = 1; i < points.length - 1; i++) {
+    segments.push({
+      start: midpoint(points[i - 1], points[i]),
+      control: points[i],
+      end: midpoint(points[i], points[i + 1]),
+      pressure: pressureAt(points[i])
+    });
+  }
+  const last = points.length - 1;
+  segments.push({
+    start: midpoint(points[last - 1], points[last]),
+    control: points[last],
+    end: points[last],
+    pressure: (pressureAt(points[last - 1]) + pressureAt(points[last])) / 2
+  });
+  return segments;
+}
+
+
 // Weight by distance rather than event count: pauses and different tablet
 // sampling rates should not change the effective thickness of a figure.
 export function averagePressure(points) {

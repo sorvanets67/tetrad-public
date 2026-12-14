@@ -12,25 +12,26 @@ import {
   validateState,
   DEFAULT_PRESSURE,
   penWidth,
+  smoothStrokeSegments,
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261214-vector-contrast';
+} from './core.mjs?v=20261214-soft-pen';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261214-vector-contrast';
+} from './shapes.mjs?v=20261214-soft-pen';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261214-vector-contrast';
-import { drawPenSamples } from './ink.mjs?v=20261214-vector-contrast';
-import { renderVectorElements } from './vector-ink.mjs?v=20261214-vector-contrast';
-import { PageStack } from './page-stack.mjs?v=20261214-vector-contrast';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261214-vector-contrast';
+} from './persistence.mjs?v=20261214-soft-pen';
+import { drawPenSamples } from './ink.mjs?v=20261214-soft-pen';
+import { renderVectorElements } from './vector-ink.mjs?v=20261214-soft-pen';
+import { PageStack } from './page-stack.mjs?v=20261214-soft-pen';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261214-soft-pen';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -196,7 +197,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261214-vector-contrast', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261214-soft-pen', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {
@@ -1037,38 +1038,42 @@ function drawElement(c, e) {
   if (e.type === 'stroke') {
     c.strokeStyle = e.color;
     c.fillStyle = e.color;
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
+    c.lineCap = c.lineJoin = 'round';
     c.globalAlpha = e.tool === 'marker' ? 0.24 : 1;
     const path = new Path2D();
-    if (e.tool === 'marker' || e.dashed || e.points.every((p) => p.p === e.points[0].p)) {
-      c.lineWidth = e.tool === 'marker' ? e.size * 5 : penWidth(e.size, e.points[0].p);
-      if (e.dashed)
-        c.setLineDash([Math.max(8, c.lineWidth * 3), Math.max(5, c.lineWidth * 2)]);
+    if (e.tool === 'marker') {
+      path.moveTo(e.points[0].x, e.points[0].y);
+      for (const point of e.points.slice(1)) path.lineTo(point.x, point.y);
+      c.lineWidth = e.size * 5;
       if (e.points.length === 1) {
         c.beginPath();
         c.arc(e.points[0].x, e.points[0].y, c.lineWidth / 2, 0, Math.PI * 2);
         c.fill();
-      } else {
-        path.moveTo(e.points[0].x, e.points[0].y);
-        for (const p of e.points.slice(1)) path.lineTo(p.x, p.y);
-        c.stroke(path);
-      }
+      } else c.stroke(path);
+    } else if (e.dashed) {
+      c.lineWidth = penWidth(e.size, e.points[0].p);
+      c.setLineDash([Math.max(8, c.lineWidth * 3), Math.max(5, c.lineWidth * 2)]);
+      path.moveTo(e.points[0].x, e.points[0].y);
+      for (const point of e.points.slice(1)) path.lineTo(point.x, point.y);
+      c.stroke(path);
+      c.setLineDash([]);
+    } else if (e.points.length === 1) {
+      c.lineWidth = penWidth(e.size, e.points[0].p);
+      c.beginPath();
+      c.arc(e.points[0].x, e.points[0].y, c.lineWidth / 2, 0, Math.PI * 2);
+      c.fill();
     } else {
-      for (let i = 0; i < e.points.length; i++) {
-        const a = e.points[Math.max(0, i - 1)],
-          b = e.points[i];
-        c.lineWidth = penWidth(e.size, (a.p + b.p) / 2);
-        if (!i) {
-          c.beginPath();
-          c.arc(b.x, b.y, c.lineWidth / 2, 0, Math.PI * 2);
-          c.fill();
-        } else {
-          c.beginPath();
-          c.moveTo(a.x, a.y);
-          c.lineTo(b.x, b.y);
-          c.stroke();
-        }
+      for (const segment of smoothStrokeSegments(e.points)) {
+        c.lineWidth = penWidth(e.size, segment.pressure);
+        c.beginPath();
+        c.moveTo(segment.start.x, segment.start.y);
+        if (segment.control)
+          c.quadraticCurveTo(
+            segment.control.x, segment.control.y,
+            segment.end.x, segment.end.y
+          );
+        else c.lineTo(segment.end.x, segment.end.y);
+        c.stroke();
       }
     }
   } else if (e.type === 'image') {
@@ -1498,7 +1503,10 @@ function paintInk(g) {
     clearInk();
     drawElement(inkContext, el);
     g.renderedCount = el.points.length;
-  } else g.renderedCount = drawPenSamples(inkContext, el, g.renderedCount || 0);
+  } else {
+    clearInk();
+    g.renderedCount = drawPenSamples(inkContext, el);
+  }
 }
 
 function queueInk(g) {

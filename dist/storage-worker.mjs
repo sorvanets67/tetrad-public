@@ -1,4 +1,4 @@
-import { applyDocumentPatch } from './persistence.mjs?v=20261214-vector-contrast';
+import { applyDocumentPatch } from './persistence.mjs?v=20261214-soft-pen';
 
 let db,
   state,

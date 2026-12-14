@@ -186,6 +186,27 @@ test('active page renders ordered vector elements with solid pen colour and mark
   assert.match(renderVectorElements([{ ...pen, dashed: true }]), /stroke-dasharray=/);
 });
 
+test('soft pen segments use quadratic midpoints and keep tablet pressure samples', () => {
+  const points = [
+    { x: 0, y: 0, p: 0.2 },
+    { x: 10, y: 20, p: 0.6 },
+    { x: 30, y: 20, p: 1 }
+  ];
+  const segments = core.smoothStrokeSegments(points);
+  assert.equal(segments.length, 3);
+  assert.deepEqual(segments[1], {
+    start: { x: 5, y: 10 },
+    control: points[1],
+    end: { x: 20, y: 20 },
+    pressure: 0.6
+  });
+  const markup = renderVectorElements([{
+    type: 'stroke', tool: 'pen', color: '#ff5fa8', size: 4, points
+  }]);
+  assert.match(markup, / Q 10 20 20 20/);
+  assert.match(markup, /stroke="#ff5fa8"/);
+});
+
 test('lasso requires enclosure and rejects lines, partial photos and segments crossing a concavity', () => {
   const polygon = [
     { x: 0, y: 0 },
@@ -412,6 +433,7 @@ function editingWorkspace() {
             beginPath() {},
             moveTo() {},
             lineTo() {},
+            quadraticCurveTo() {},
             arc() {},
             fill() {},
             stroke() {
@@ -1488,11 +1510,12 @@ test('new menu figures use the same rendered width as recent handwriting and pre
   run(`globalThis.Path2D = class { moveTo() {} lineTo() {} };
     globalThis.widths = [];
     const recorder = { save() {}, restore() {}, beginPath() {}, arc() {}, fill() {},
+      moveTo() {}, lineTo() {}, quadraticCurveTo() {},
       stroke() { widths.push(this.lineWidth); } };
     drawElement(recorder, current().elements[0]);
     drawElement(recorder, current().elements[1]);`);
-  assert.equal(run('widths.length'), 2);
-  assert.equal(run('widths[0]'), run('widths[1]'));
+  assert.ok(run('widths.length') > 2);
+  assert.equal(run('new Set(widths).size'), 1);
   run('validateState(JSON.parse(JSON.stringify(state)))');
 });
 
@@ -1945,7 +1968,7 @@ test('large-page writing paints only new ink and shares unchanged strokes in und
     });
   assert.equal(rendering.mainStrokes, 0);
   advanceTimers(16);
-  assert.equal(rendering.inkStrokes, 50);
+  assert.equal(rendering.inkStrokes, run('current().elements.at(-1).points.length'));
   node('canvas').listeners.pointerup({
     ...event,
     type: 'pointerup',
