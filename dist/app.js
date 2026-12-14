@@ -15,22 +15,22 @@ import {
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261214-vector-ink';
+} from './core.mjs?v=20261214-vector-contrast';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261214-vector-ink';
+} from './shapes.mjs?v=20261214-vector-contrast';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261214-vector-ink';
-import { drawPenSamples } from './ink.mjs?v=20261214-vector-ink';
-import { renderVectorElements } from './vector-ink.mjs?v=20261214-vector-ink';
-import { PageStack } from './page-stack.mjs?v=20261214-vector-ink';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261214-vector-ink';
+} from './persistence.mjs?v=20261214-vector-contrast';
+import { drawPenSamples } from './ink.mjs?v=20261214-vector-contrast';
+import { renderVectorElements } from './vector-ink.mjs?v=20261214-vector-contrast';
+import { PageStack } from './page-stack.mjs?v=20261214-vector-contrast';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261214-vector-contrast';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -196,7 +196,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261214-vector-ink', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261214-vector-contrast', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {

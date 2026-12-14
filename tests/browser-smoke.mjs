@@ -473,6 +473,11 @@ try {
   assert.equal((await elements()).length, 1);
   assert.ok((await elements())[0].points.length >= 4, JSON.stringify(await evaluate('window.__pointerTrace')));
   assert.equal(await evaluate("document.querySelectorAll('#vectorLayer path').length"),1);
+  assert.equal(await evaluate(`(() => {
+    const element = document.querySelector('#vectorLayer path');
+    return element.getAttribute('stroke') === ${JSON.stringify((await elements())[0].color)} &&
+      element.getAttribute('stroke-opacity') === null && element.getAttribute('fill') === 'none';
+  })()`),true);
   await tool('marker');
   await click('sizeButton');
   await evaluate("document.getElementById('size').value='9';document.getElementById('size').dispatchEvent(new Event('input'));");

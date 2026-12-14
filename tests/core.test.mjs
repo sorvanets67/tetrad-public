@@ -9,7 +9,7 @@ import {
   snapshotDocument
 } from '../dist/persistence.mjs';
 import { drawPenSamples } from '../dist/ink.mjs';
-import { renderVectorElements, vectorStrokePath } from '../dist/vector-ink.mjs';
+import { renderVectorElements } from '../dist/vector-ink.mjs';
 import { migrateLibrary, folderPath, coverArtworkBounds, folderFrontBounds, extendCoverArtworkEdges } from '../dist/library.mjs';
 import {
   recognizeShape,
@@ -153,25 +153,25 @@ test('stroke bounds include marker width and movement preserves pressure and ori
   assert.deepEqual(translateElement(image, 10, 20), { ...image, x: 40, y: 60 });
 });
 
-test('active page renders ordered scalable vector elements with pressure and marker width preserved', () => {
+test('active page renders ordered vector elements with solid pen colour and marker width preserved', () => {
   const pen = {
     type: 'stroke', tool: 'pen', color: '#222222', size: 4,
-    points: [{ x: 10, y: 10, p: 0.2 }, { x: 30, y: 20, p: 0.9 }]
+    points: [{ x: 10, y: 10, p: 0.2 }, { x: 30, y: 20, p: 0.9 }, { x: 50, y: 28, p: 0.9 }]
   };
-  const narrow = vectorStrokePath(pen);
-  const wider = vectorStrokePath({ ...pen, size: 8 });
-  assert.match(narrow, /^M /);
-  assert.match(narrow, / A /);
-  assert.notEqual(wider, narrow);
+  const penMarkup = renderVectorElements([pen]);
+  assert.equal((penMarkup.match(/<path/g) || []).length, 2);
+  assert.match(penMarkup, /stroke="#222222"/);
+  assert.doesNotMatch(penMarkup, /stroke-opacity=/);
+  assert.notEqual(renderVectorElements([{ ...pen, size: 8 }]), penMarkup);
 
   const marker = {
     ...pen, tool: 'marker', color: '#ff00aa', size: 3,
     points: [{ x: 2, y: 4 }, { x: 12, y: 4 }]
   };
   const markup = renderVectorElements([pen, marker]);
-  assert.equal((markup.match(/<path/g) || []).length, 2);
-  assert.match(markup, /fill="#ff00aa" fill-opacity="0\.24"/);
-  assert.notEqual(vectorStrokePath(marker), vectorStrokePath({ ...marker, size: 6 }));
+  assert.equal((markup.match(/<path/g) || []).length, 3);
+  assert.match(markup, /stroke="#ff00aa" stroke-opacity="0\.24"/);
+  assert.notEqual(renderVectorElements([marker]), renderVectorElements([{ ...marker, size: 6 }]));
 
   const ordered = renderVectorElements([
     pen,
@@ -183,10 +183,7 @@ test('active page renders ordered scalable vector elements with pressure and mar
   assert.ok(ordered.indexOf('<image') < ordered.lastIndexOf('<path'));
   assert.ok(ordered.lastIndexOf('<path') < ordered.indexOf('<text'));
   assert.match(ordered, /&lt;note&gt;/);
-  const dashed = renderVectorElements([{
-    ...pen, dashed: true, points: [{ x: 1, y: 2, p: 0.8 }, { x: 9, y: 10, p: 0.8 }]
-  }]);
-  assert.match(dashed, /stroke-dasharray=/);
+  assert.match(renderVectorElements([{ ...pen, dashed: true }]), /stroke-dasharray=/);
 });
 
 test('lasso requires enclosure and rejects lines, partial photos and segments crossing a concavity', () => {
@@ -1060,7 +1057,7 @@ test('holding a marker straightens a line and a closed contour while preserving 
     assert.equal(run('gesture.shape'), kind);
     assert.equal(run('current().elements[0].tool'), 'marker');
     node('canvas').listeners.pointerup({ ...event, type: 'pointerup' });
-    assert.match(run('renderVectorElements(current().elements)'), /fill-opacity=\"0.24\"/);
+    assert.match(run('renderVectorElements(current().elements)'), /stroke-opacity=\"0.24\"/);
     run('validateState(JSON.parse(JSON.stringify(state))); undo(); redo()');
     assert.equal(run('current().elements[0].tool'), 'marker');
     if (kind === 'line') assert.equal(run('current().elements[0].points.length'), 2);

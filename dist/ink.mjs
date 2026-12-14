@@ -1,4 +1,4 @@
-import { penWidth } from './core.mjs?v=20261214-vector-ink';
+import { penWidth } from './core.mjs?v=20261214-vector-contrast';
 
 // Only the new points are painted while the pen moves. No old page objects
 // are visited, and every pressure sample remains in the editable document.
