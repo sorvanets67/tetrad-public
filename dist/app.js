@@ -2156,7 +2156,7 @@ function setZoom(v, anchor) {
 }
 
 function fit() {
-  setZoom(Math.min(1, Math.max(0.25, ($('viewport').clientWidth - 90) / W)));
+  setZoom(Math.max(0.25, Math.min(2.5, ($('viewport').clientWidth - 90) / W)));
 }
 $('zoomIn').onclick = () => setZoom(zoom + 0.1);
 $('zoomOut').onclick = () => setZoom(zoom - 0.1);

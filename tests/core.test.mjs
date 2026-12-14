@@ -3182,6 +3182,14 @@ test('added pages inherit the active sheet layout and colour without copying not
 });
 
 test('zoom buttons anchor the visible center and trackpad zoom anchors the pointer', () => {
+  const fitWorkspace = editingWorkspace();
+  fitWorkspace.node('viewport').clientWidth = 1600;
+  fitWorkspace.run(`globalThis.zoomCalls = [];
+    pageStack = { setZoom(value, anchor) { zoomCalls.push({ value, anchor }); } };`);
+  fitWorkspace.run('fit()');
+  assert.ok(Math.abs(fitWorkspace.run('zoom') - (1510 / 1100)) < 0.001);
+
+
   const workspace = editingWorkspace();
   const { node, run } = workspace;
   const viewport = node('viewport');
