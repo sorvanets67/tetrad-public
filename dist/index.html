@@ -10,9 +10,9 @@
     />
     <title>vibenotes — место для мыслей</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <script src="theme.js?v=20261211-zoom-anchor"></script>
+    <script src="theme.js?v=20261214-vector-ink"></script>
     <link rel="preload" href="fonts/Onest-Variable.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css?v=20261211-zoom-anchor" />
+    <link rel="stylesheet" href="style.css?v=20261214-vector-ink" />
   </head>
   <body>
     <svg width="0" height="0" aria-hidden="true" class="cover-shapes">
@@ -183,9 +183,6 @@
               />
             </svg>
           </button>
-          <button id="sizeButton" popovertarget="sizePopover" type="button" title="Изменить толщину пера" aria-label="Толщина пера: 3 px" aria-expanded="false" aria-controls="sizePopover">
-            <span id="sizeLabel">3 px</span>
-          </button>
           <button
             data-tool="pen"
             class="active"
@@ -250,6 +247,10 @@
             aria-label="Свой цвет"
           />
           <i></i>
+
+          <button id="sizeButton" popovertarget="sizePopover" type="button" title="Изменить толщину кисти" aria-label="Толщина кисти: 3 px" aria-expanded="false" aria-controls="sizePopover">
+            <span id="sizeLabel">3 px</span>
+          </button>
 
           <label class="pressure" title="Толщина линии зависит от нажатия пера">
             <input type="checkbox" id="pressure" checked />
@@ -322,6 +323,13 @@
               height="1550"
               aria-label="Страница для письма и рисования"
             ></canvas>
+            <svg
+              id="vectorLayer"
+              class="vector-layer"
+              viewBox="0 0 1100 1550"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            ></svg>
             <canvas
               id="inkCanvas"
               width="1100"
@@ -365,8 +373,8 @@
       hidden
     />
     <div id="sizePopover" class="size-popover" popover="auto">
-      <label for="size">Толщина пера <output id="sizeValue">3 px</output></label>
-      <input id="size" type="range" min="1" max="24" value="3" aria-label="Толщина линии" />
+      <label for="size">Толщина кисти <output id="sizeValue">3 px</output></label>
+      <input id="size" type="range" min="1" max="24" value="3" aria-label="Толщина кисти" />
     </div>
     <dialog id="dialog">
       <form method="dialog" id="dialogForm">
@@ -382,6 +390,6 @@
       </form>
     </dialog>
     <div id="toast" role="status"></div>
-    <script type="module" src="app.js?v=20261211-zoom-anchor"></script>
+    <script type="module" src="app.js?v=20261214-vector-ink"></script>
   </body>
 </html>

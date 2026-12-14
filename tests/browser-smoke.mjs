@@ -395,7 +395,7 @@ try {
   assert.equal(await evaluate('document.getElementById("selectionMenuButton") === null'),true);
   assert.equal(await evaluate(`(() => {
     const size=document.getElementById('sizeButton');
-    return size.previousElementSibling.dataset.tool==='select' && size.nextElementSibling.dataset.tool==='pen' && document.querySelector('.pen-settings #size')===null;
+    return size.parentElement.classList.contains('pen-settings') && size.nextElementSibling.classList.contains('pressure');
   })()`),true);
   assert.equal(await evaluate("document.getElementById('sizePopover').matches(':popover-open')"),false);
   await click('sizeButton');
@@ -413,7 +413,7 @@ try {
   await leftClick({x:5,y:5});
   assert.equal(await evaluate("document.getElementById('sizePopover').matches(':popover-open')"),false);
   await evaluate("document.getElementById('size').value='3';document.getElementById('size').dispatchEvent(new Event('input'))");
-  console.log('PASS single-row writing and paper controls with thickness between lasso and pen');
+  console.log('PASS single-row writing and paper controls with brush thickness beside pressure');
   console.log('PASS all paper styles');
   const beforePaperColour = await snapshot();
   for (const [colour, rgb] of [['white',[255,254,250]],['yellow',[255,242,204]],['black',[24,24,24]]]) {
@@ -472,10 +472,17 @@ try {
   await stroke([[100,100], [120,115], [140,105], [180,130]]);
   assert.equal((await elements()).length, 1);
   assert.ok((await elements())[0].points.length >= 4, JSON.stringify(await evaluate('window.__pointerTrace')));
+  assert.equal(await evaluate("document.querySelectorAll('#vectorLayer path').length"),1);
   await tool('marker');
+  await click('sizeButton');
+  await evaluate("document.getElementById('size').value='9';document.getElementById('size').dispatchEvent(new Event('input'));");
+  await evaluate("document.getElementById('sizePopover').hidePopover()");
   await stroke([[100,180], [130,190], [180,190]]);
   assert.equal((await elements()).length, 2);
   assert.equal((await elements())[1].tool, 'marker');
+  assert.equal((await elements())[0].size,3);
+  assert.equal((await elements())[1].size,9);
+  assert.equal(await evaluate("document.querySelectorAll('#vectorLayer path').length"),2);
   await tool('eraser');
   await stroke([[140,100], [140,115]]);
   assert.equal((await elements()).length, 1);

@@ -1,4 +1,4 @@
-import { applyDocumentPatch } from './persistence.mjs?v=20261211-zoom-anchor';
+import { applyDocumentPatch } from './persistence.mjs?v=20261214-vector-ink';
 
 let db,
   state,

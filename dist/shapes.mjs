@@ -4,7 +4,7 @@ import {
   strokeBounds,
   DEFAULT_PRESSURE,
   averagePressure
-} from './core.mjs?v=20261211-zoom-anchor';
+} from './core.mjs?v=20261214-vector-ink';
 
 export const shapeNames = {
   line: 'Линия',

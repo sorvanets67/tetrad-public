@@ -15,21 +15,22 @@ import {
   averagePressure,
   recentWritingPressure,
   aspectResizeBounds
-} from './core.mjs?v=20261211-zoom-anchor';
+} from './core.mjs?v=20261214-vector-ink';
 import {
   recognizeShape,
   shapeNames,
   createShapePoints,
   resizeElement,
   transformStroke
-} from './shapes.mjs?v=20261211-zoom-anchor';
+} from './shapes.mjs?v=20261214-vector-ink';
 import {
   DocumentPatches,
   snapshotDocument
-} from './persistence.mjs?v=20261211-zoom-anchor';
-import { drawPenSamples } from './ink.mjs?v=20261211-zoom-anchor';
-import { PageStack } from './page-stack.mjs?v=20261211-zoom-anchor';
-import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261211-zoom-anchor';
+} from './persistence.mjs?v=20261214-vector-ink';
+import { drawPenSamples } from './ink.mjs?v=20261214-vector-ink';
+import { renderVectorElements } from './vector-ink.mjs?v=20261214-vector-ink';
+import { PageStack } from './page-stack.mjs?v=20261214-vector-ink';
+import { migrateLibrary, folderPath, folderFrontBounds, extendCoverArtworkEdges } from './library.mjs?v=20261214-vector-ink';
 
 const $ = (id) => document.getElementById(id),
   canvas = $('canvas'),
@@ -195,7 +196,7 @@ function startStorageWorker(stored) {
   try {
     if (stored) patches.prime(state);
     storageWorker = new Worker(
-      new URL('./storage-worker.mjs?v=20261211-zoom-anchor', import.meta.url),
+      new URL('./storage-worker.mjs?v=20261214-vector-ink', import.meta.url),
       { type: 'module' }
     );
     storageWorker.onmessage = ({ data }) => {
@@ -1519,10 +1520,15 @@ function beginInk(g) {
 function draw(c = ctx, withSelection = true) {
   if (!state) return;
   const p = current();
+  const overlay = c === ctx ? inkContext : c;
   background(c, p);
   const live = c === ctx && gesture?.type === 'draw' ? gesture : null;
-  for (const e of p.elements) if (e !== live?.element) drawElement(c, e);
+  for (const e of p.elements)
+    if (e !== live?.element && c !== ctx) drawElement(c, e);
   if (c === ctx) {
+    $('vectorLayer').innerHTML = renderVectorElements(
+      p.elements.filter((element) => element !== live?.element)
+    );
     sceneDecorated =
       !!selection.length || ['lasso', 'create-shape'].includes(gesture?.type);
     clearInk();
@@ -1537,7 +1543,7 @@ function draw(c = ctx, withSelection = true) {
     gesture?.type === 'create-shape' &&
     gesture.element
   )
-    drawElement(c, gesture.element);
+    drawElement(overlay, gesture.element);
   if (c === ctx) {
     $('canvasHint').style.display = p.elements.length ? 'none' : 'block';
     updateSelectionActions();
@@ -1547,27 +1553,27 @@ function draw(c = ctx, withSelection = true) {
     if (elements.length) {
       const rotating = gesture?.type === 'rotate-selection';
       const r = rotating ? gesture.rectangle : selectionBounds(elements);
-      c.save();
+      overlay.save();
       if (rotating) {
-        c.translate(gesture.center.x, gesture.center.y);
-        c.rotate(gesture.appliedAngle);
-        c.translate(-gesture.center.x, -gesture.center.y);
+        overlay.translate(gesture.center.x, gesture.center.y);
+        overlay.rotate(gesture.appliedAngle);
+        overlay.translate(-gesture.center.x, -gesture.center.y);
       }
-      c.strokeStyle = document.documentElement?.dataset?.accent || '#df82b1';
-      c.lineWidth = 1.5 / zoom;
-      c.setLineDash([5 / zoom, 4 / zoom]);
-      c.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+      overlay.strokeStyle = document.documentElement?.dataset?.accent || '#df82b1';
+      overlay.lineWidth = 1.5 / zoom;
+      overlay.setLineDash([5 / zoom, 4 / zoom]);
+      overlay.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
       if (resizable(elements)) {
-        c.setLineDash([]);
-        c.fillStyle = '#fff';
+        overlay.setLineDash([]);
+        overlay.fillStyle = '#fff';
         for (const handle of resizeHandles(r)) {
-          c.fillRect(
+          overlay.fillRect(
             handle.x - 4 / zoom,
             handle.y - 4 / zoom,
             8 / zoom,
             8 / zoom
           );
-          c.strokeRect(
+          overlay.strokeRect(
             handle.x - 4 / zoom,
             handle.y - 4 / zoom,
             8 / zoom,
@@ -1577,34 +1583,34 @@ function draw(c = ctx, withSelection = true) {
       }
       if (rotatable(elements)) {
         const handle = rotationHandle(r);
-        c.setLineDash([]);
-        c.beginPath();
-        c.moveTo(handle.x, handle.edge);
-        c.lineTo(handle.x, handle.y);
-        c.stroke();
-        c.beginPath();
-        c.arc(handle.x, handle.y, 6 / zoom, 0, Math.PI * 2);
-        c.fillStyle = '#fff';
-        c.fill();
-        c.stroke();
+        overlay.setLineDash([]);
+        overlay.beginPath();
+        overlay.moveTo(handle.x, handle.edge);
+        overlay.lineTo(handle.x, handle.y);
+        overlay.stroke();
+        overlay.beginPath();
+        overlay.arc(handle.x, handle.y, 6 / zoom, 0, Math.PI * 2);
+        overlay.fillStyle = '#fff';
+        overlay.fill();
+        overlay.stroke();
       }
-      c.restore();
+      overlay.restore();
     }
   }
   if (withSelection && gesture?.type === 'lasso') {
-    c.save();
-    c.beginPath();
+    overlay.save();
+    overlay.beginPath();
     gesture.points.forEach((p, i) =>
-      i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)
+      i ? overlay.lineTo(p.x, p.y) : overlay.moveTo(p.x, p.y)
     );
-    c.closePath();
-    c.fillStyle = (document.documentElement?.dataset?.accent || '#df82b1') + '18';
-    c.fill();
-    c.strokeStyle = document.documentElement?.dataset?.accent || '#df82b1';
-    c.lineWidth = 1.5 / zoom;
-    c.setLineDash([5 / zoom, 4 / zoom]);
-    c.stroke();
-    c.restore();
+    overlay.closePath();
+    overlay.fillStyle = (document.documentElement?.dataset?.accent || '#df82b1') + '18';
+    overlay.fill();
+    overlay.strokeStyle = document.documentElement?.dataset?.accent || '#df82b1';
+    overlay.lineWidth = 1.5 / zoom;
+    overlay.setLineDash([5 / zoom, 4 / zoom]);
+    overlay.stroke();
+    overlay.restore();
   }
 }
 
@@ -2011,7 +2017,7 @@ function finish(e) {
   gesture = null;
   if (completed.type === 'draw' && !completed.removedInk) {
     clearInk();
-    drawElement(ctx, completed.element);
+    draw();
     updateSelectionActions();
   } else draw();
   if (changed) save();
@@ -2203,7 +2209,7 @@ $('size').oninput = (e) => {
   size = +e.target.value;
   $('sizeLabel').textContent = size + ' px';
   $('sizeValue').textContent = size + ' px';
-  $('sizeButton').setAttribute('aria-label', 'Толщина пера: ' + size + ' px');
+  $('sizeButton').setAttribute('aria-label', 'Толщина кисти: ' + size + ' px');
 };
 window.addEventListener('resize', () => $('sizePopover').hidePopover());
 $('viewport').addEventListener('scroll', () => $('sizePopover').hidePopover());
